@@ -1,3 +1,17 @@
+<div align="center">
+
+<img src="assets/cover.png" alt="Agente de Prospección" width="840">
+
+<br><br>
+
+![Cloudflare Workers](https://img.shields.io/badge/Cloudflare-Workers-F38020?style=flat-square&logo=cloudflare&logoColor=white)
+![Telegram Bot](https://img.shields.io/badge/Telegram-Bot-26A5E4?style=flat-square&logo=telegram&logoColor=white)
+![Grok 4.5](https://img.shields.io/badge/xAI-Grok%204.5-111111?style=flat-square)
+![TypeScript](https://img.shields.io/badge/TypeScript-3178C6?style=flat-square&logo=typescript&logoColor=white)
+[![Instalar con Claude Code](https://img.shields.io/badge/⚡%20Instalar%20con-Claude%20Code-D97757?style=flat-square)](#-instalar-con-claude-code-en-1-mensaje)
+
+</div>
+
 # Agente de Prospección (Telegram + Cloudflare)
 
 Bot de Telegram que vive en Cloudflare. Le mandas lenguaje natural
