@@ -2,7 +2,8 @@
   // Nombre del Worker (define la URL: agente-prospeccion.<tu-subdominio>.workers.dev)
   "name": "agente-prospeccion",
   "main": "src/index.ts",
-  "compatibility_date": "2025-07-01",
+  "compatibility_date": "2026-05-25",
+  "compatibility_flags": ["nodejs_compat"],
 
   // Variables NO secretas (visibles). Los secretos van en .dev.vars (local)
   // y con `wrangler secret put` (producción).
@@ -11,15 +12,17 @@
     "MAX_RESULTS": "8"
   },
 
-  // Durable Object anclado a US-East (enam). Corre el pipeline pesado en background
-  // vía alarm() (el webhook solo encola y responde a Telegram al instante), y como
-  // vive en US, la llamada a grok-4.5 egresa desde una región permitida.
+  // Agent del SDK de Cloudflare Agents (Durable Object stateful), anclado a US-East
+  // (enam) al obtenerlo con getAgentByName(..., { locationHint: "enam" }). Corre el
+  // pipeline pesado en background vía this.schedule(), y al vivir en US la llamada a
+  // grok-4.5 egresa desde una región permitida.
   "durable_objects": {
-    "bindings": [{ "name": "PROSPECTOR", "class_name": "Prospector" }]
+    "bindings": [{ "name": "ProspectorAgent", "class_name": "ProspectorAgent" }]
   },
   "migrations": [
     { "tag": "v1", "new_sqlite_classes": ["GrokProxy"] },
-    { "tag": "v2", "renamed_classes": [{ "from": "GrokProxy", "to": "Prospector" }] }
+    { "tag": "v2", "renamed_classes": [{ "from": "GrokProxy", "to": "Prospector" }] },
+    { "tag": "v3", "deleted_classes": ["Prospector"], "new_sqlite_classes": ["ProspectorAgent"] }
   ],
 
   // Secretos que debes cargar en producción (uno por uno):

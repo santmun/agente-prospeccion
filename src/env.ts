@@ -1,4 +1,9 @@
+import type { ProspectorAgent } from "./agent";
+
 export interface Env {
+  // Agent (Durable Object stateful) — ver agent.ts. Anclado en US-East.
+  ProspectorAgent: DurableObjectNamespace<ProspectorAgent>;
+
   // Secretos (en .dev.vars local / wrangler secret en prod)
   TELEGRAM_BOT_TOKEN: string;
   APIFY_TOKEN: string;
@@ -7,11 +12,7 @@ export interface Env {
 
   // Vars (en wrangler.jsonc)
   XAI_MODEL: string; // ej. "grok-4.5"
-  MAX_RESULTS: string; // ej. "8"
-
-  // Durable Object anclado en US que corre el pipeline en background (ver prospector.ts).
-  // Doble propósito: (1) lifetime completo vía alarm() y (2) egress US para grok-4.5.
-  PROSPECTOR: DurableObjectNamespace;
+  MAX_RESULTS: string; // default de negocios por búsqueda cuando el usuario no da número
 }
 
 /** Escapa texto para insertarlo en mensajes HTML de Telegram. */

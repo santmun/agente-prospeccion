@@ -4,7 +4,7 @@
 
 <br><br>
 
-![Cloudflare Workers](https://img.shields.io/badge/Cloudflare-Workers-F38020?style=flat-square&logo=cloudflare&logoColor=white)
+![Cloudflare Agents](https://img.shields.io/badge/Cloudflare-Agents%20SDK-F38020?style=flat-square&logo=cloudflare&logoColor=white)
 ![Telegram Bot](https://img.shields.io/badge/Telegram-Bot-26A5E4?style=flat-square&logo=telegram&logoColor=white)
 ![Grok 4.5](https://img.shields.io/badge/xAI-Grok%204.5-111111?style=flat-square)
 ![TypeScript](https://img.shields.io/badge/TypeScript-3178C6?style=flat-square&logo=typescript&logoColor=white)
@@ -14,13 +14,13 @@
 
 # Agente de Prospección (Telegram + Cloudflare)
 
-Bot de Telegram que vive en Cloudflare. Le mandas lenguaje natural
+Bot de Telegram construido con el **SDK de Cloudflare Agents**. Le mandas lenguaje natural
 (**`busca 50 dentistas en Madrid`**) y:
 
-1. **Grok** interpreta el texto → extrae **cantidad + nicho + ciudad** y arma la query limpia.
-2. Scrapea negocios de **Google Maps** (Apify · `compass/crawler-google-places`).
-3. Los califica con **Grok 4.5** (xAI): score de fit 0-100, señales y un **mensaje de outreach** listo.
-4. Te devuelve todo por **Telegram**, ordenado por fit.
+1. Un **Agent** (clase `Agent`, Durable Object stateful) recibe tu mensaje.
+2. **Grok 4.5** decide llamar la **tool** `search_google_maps` con el nicho/ciudad/cantidad que extrae del texto.
+3. La tool scrapea **Google Maps** (Apify · `compass/crawler-google-places`) y le devuelve los negocios reales a Grok.
+4. Grok califica cada uno (score de fit 0-100, señales, mensaje de outreach) y te lo manda por **Telegram**, ordenado por fit.
 
 ## 🚀 Instalar con Claude Code (en 1 mensaje)
 
@@ -35,25 +35,27 @@ Sigue el skill [`.claude/skills/instalar-prospector/SKILL.md`](.claude/skills/in
 ¿Prefieres a mano? Ve a [Setup](#setup) más abajo.
 
 ```
-Telegram ─"busca 50 dentistas en Madrid"─▶ Worker (webhook)
-   ▲                                        │ encola el job → responde "ok" al instante
-   │                                        ▼
-   │                             Durable Object "Prospector" (US-East, alarm)
-   │                                        │ 1. Grok → {count:50, nicho, ciudad, searchString}
-   │                                        │ 2. Apify → Google Maps (N negocios)
-   └──── resultados calificados ◀───────────┤ 3. Grok 4.5 → score + señales + outreach
-                                            └ 4. Telegram sendMessage
+Telegram ─"busca 50 dentistas…"─▶ Worker → getAgentByName(…, {locationHint:"enam"})
+   ▲                               │ responde "ok" + this.schedule(0,"runProspect")
+   │                               ▼
+   │        ProspectorAgent   (Cloudflare Agents SDK · Durable Object · US-East)
+   │                               │ Grok 4.5 con tools:
+   │                               │   └▶ tool search_google_maps → Apify → negocios reales
+   └──── leads calificados ◀───────┤ Grok califica cada negocio (score + señales + outreach)
+                                   └ Telegram sendMessage  (+ estado persistente en el DO)
 ```
 
-**Por qué el Durable Object** (`Prospector`, anclado en US-East vía `locationHint: "enam"`):
-1. **Background real**: el pipeline tarda ~50s+. Correrlo en `ctx.waitUntil` NO sirve —
-   Cloudflare cancela esas tareas al poco de responderle a Telegram. El webhook solo
-   *encola* y el DO corre el pipeline en `alarm()`, que tiene lifetime completo.
-2. **Región**: grok-4.5 está bloqueado por región desde los colos UE donde cae el webhook.
-   Como el DO vive en US, la llamada a xAI egresa desde una región permitida.
+**Por qué Cloudflare Agents** (clase `Agent` = Durable Object stateful, anclado en US-East vía `locationHint: "enam"`):
+1. **Background nativo**: el pipeline tarda ~50s+. `ctx.waitUntil` no sirve (Cloudflare lo cancela al
+   responderle a Telegram). El Agent usa **`this.schedule(0, "runProspect", …)`** — corre como tarea
+   programada con lifetime completo.
+2. **Tools de verdad**: Grok orquesta la tool `search_google_maps` (decide nicho/ciudad/cantidad y cuándo
+   llamarla), en vez de un flujo rígido codeado a mano.
+3. **Estado persistente**: cada corrida queda en el SQLite del DO — míralo en `GET /state`.
+4. **Región**: al vivir el Agent en US, grok-4.5 egresa desde una región permitida (en la UE está bloqueado).
 
 ## Stack
-Cloudflare Workers · Durable Objects (alarms) · TypeScript · Telegram Bot API · Apify · xAI (Grok 4.5). Sin dependencias en runtime (todo por `fetch`).
+Cloudflare **Agents SDK** (`agents`) · Durable Objects · TypeScript · Telegram Bot API · Apify · xAI (Grok 4.5, tool-calling).
 
 ---
 
@@ -114,22 +116,23 @@ En el chat del bot:
   encuentre el bot gasta tus créditos de Apify y xAI.
 - `.dev.vars` está en `.gitignore` — nunca subas tus llaves.
 
-## Notas / límites (v1)
-- `MAX_RESULTS` (en `wrangler.jsonc`) limita negocios por búsqueda (default 8) para que el
-  scrape de Apify termine rápido dentro del Worker. Súbelo con cuidado.
-- El scrape corre en background (`ctx.waitUntil`) tras responder 200 a Telegram. Con nichos
-  muy grandes podría acercarse a los límites de duración del Worker; si pasa, baja `MAX_RESULTS`.
+## Notas / límites
+- `MAX_RESULTS` (en `wrangler.jsonc`) es el default de negocios por búsqueda cuando no das un número
+  en el mensaje. La tool acota a máximo **30** por corrida (tiempo de scrape + calificación).
+- El pipeline corre en background con **`this.schedule()`** del Agent (tarea programada del Durable
+  Object, lifetime completo), no en `ctx.waitUntil`. El webhook solo agenda y responde al instante.
+- Estado de las corridas: `GET https://<tu-worker>.workers.dev/state`.
 
 ## Estructura
 ```
 src/
-├── index.ts      # Worker: webhook de Telegram (encola) + endpoint /prospect de prueba
-├── prospector.ts # Durable Object (US-East): corre el pipeline en background vía alarm()
+├── index.ts      # Worker raíz: enruta al Agent con getAgentByName (locationHint "enam")
+├── agent.ts      # ProspectorAgent: clase Agent (DO stateful) — onRequest, schedule, estado
+├── grok.ts       # loop de tool-calling con Grok 4.5 (orquesta la tool + califica)
+├── tools/
+│   └── index.ts  # tool search_google_maps (esquema + ejecución vía Apify)
+├── apify.ts      # scrape de Google Maps (implementación de la tool)
+├── xai.ts        # llamada cruda a xAI (chat completions, corre dentro del Agent US)
 ├── telegram.ts   # sendMessage, autorización
-├── parse.ts      # IA extrae cantidad + nicho + ciudad del texto natural (+ fallback regex)
-├── apify.ts      # scrape de Google Maps
-├── grok.ts       # calificación + outreach con Grok 4.5
-├── xai.ts        # helper que llama a xAI (corre dentro del DO US)
-├── prospect.ts   # orquestación del pipeline + formato
 └── env.ts        # tipos y helpers
 ```
