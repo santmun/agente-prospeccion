@@ -12,7 +12,7 @@ Bot de Telegram que vive en Cloudflare. Le mandas lenguaje natural
 
 ¿Tienes [Claude Code](https://claude.com/claude-code)? Dile:
 
-> **instala este agente desde `<URL_DE_ESTE_REPO>`**
+> **instala este agente desde `https://github.com/santmun/agente-prospeccion`**
 
 Claude Code clona el repo, te pide tus 3 llaves (Telegram, Apify, xAI), lo publica en **TU**
 Cloudflare y conecta el webhook de Telegram — guiado paso a paso, aunque no programes.
