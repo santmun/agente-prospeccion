@@ -1,0 +1,13 @@
+node_modules/
+.wrangler/
+dist/
+# Secretos locales — NUNCA subir a git
+.dev.vars
+*.log
+.DS_Store
+
+# Settings locales de Claude Code (por usuario); el skill en .claude/skills/ SÍ se sube
+.claude/settings.local.json
+
+# Contexto auto-generado por claude-mem (por usuario, no es parte del template)
+CLAUDE.md

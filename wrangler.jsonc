@@ -1,0 +1,30 @@
+{
+  // Nombre del Worker (define la URL: agente-prospeccion.<tu-subdominio>.workers.dev)
+  "name": "agente-prospeccion",
+  "main": "src/index.ts",
+  "compatibility_date": "2025-07-01",
+
+  // Variables NO secretas (visibles). Los secretos van en .dev.vars (local)
+  // y con `wrangler secret put` (producción).
+  "vars": {
+    "XAI_MODEL": "grok-4.5",
+    "MAX_RESULTS": "8"
+  },
+
+  // Durable Object anclado a US-East (enam). Corre el pipeline pesado en background
+  // vía alarm() (el webhook solo encola y responde a Telegram al instante), y como
+  // vive en US, la llamada a grok-4.5 egresa desde una región permitida.
+  "durable_objects": {
+    "bindings": [{ "name": "PROSPECTOR", "class_name": "Prospector" }]
+  },
+  "migrations": [
+    { "tag": "v1", "new_sqlite_classes": ["GrokProxy"] },
+    { "tag": "v2", "renamed_classes": [{ "from": "GrokProxy", "to": "Prospector" }] }
+  ],
+
+  // Secretos que debes cargar en producción (uno por uno):
+  //   npx wrangler secret put TELEGRAM_BOT_TOKEN
+  //   npx wrangler secret put APIFY_TOKEN
+  //   npx wrangler secret put XAI_API_KEY
+  //   npx wrangler secret put ALLOWED_CHAT_IDS   (opcional pero recomendado)
+}

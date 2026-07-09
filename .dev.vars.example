@@ -1,0 +1,5 @@
+# Copia este archivo a `.dev.vars` y rellena los valores.
+TELEGRAM_BOT_TOKEN=
+APIFY_TOKEN=
+XAI_API_KEY=
+ALLOWED_CHAT_IDS=
